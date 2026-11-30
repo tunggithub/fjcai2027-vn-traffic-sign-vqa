@@ -1,0 +1,198 @@
+"""Every number the paper prints, as LaTeX macros (plan
+`docs/superpowers/plans/2026-11-30-bai-bao-fjcai.md`, Task 2).
+
+The text never types a result: it writes `\\recHeldTunedAtOne`, and this script decides
+what that is. Recognition numbers are read from the committed reports in `outputs/`
+(re-embedding every crop takes a quarter of an hour and would only reproduce them); the
+bench numbers are computed here from the verdict files, with the same bootstrap and the
+same seeds as `results_table.py` and `paired_report.py`, on the 386 questions of the 32
+library classes.
+
+Names: a group prefix (rec, detRec, lib, split, vqa, diff, judge, data), then the
+configuration (Blind, Vlm, Nine, Frozen, Tuned), the subset (Known, Held, Know, See), the
+measure (AtOne, AtFive, Lo, Hi, N). Letters only, because TeX macro names are.
+
+  uv run python paper-fjcai/make_numbers.py      # writes paper-fjcai/numbers.tex
+"""
+from __future__ import annotations
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+OUT = Path(__file__).resolve().parent / "numbers.tex"
+REPORTS = ROOT / "outputs"
+
+# Paper name -> verdict file (outputs/<name>.jsonl). The 2B VLM is the rerun on the same
+# server as the pipelines (TIEN-DO, phase 4).
+VERDICTS = {"Blind": "judged_blind_2b", "Vlm": "judged_s0_2b_v3", "Nine": "judged_l0_9b_v2",
+            "Frozen": "judged_s1_v2", "Tuned": "judged_ft"}
+_NUM = re.compile(r"[+\-−]?\d+\.\d+")
+
+
+def f3(x: float) -> str:
+    return f"{x:.3f}"
+
+
+def s3(x: float) -> str:
+    return f"{x:+.3f}"
+
+
+def _floats(cell: str) -> list:
+    return [float(m.replace("−", "-")) for m in _NUM.findall(cell)]
+
+
+def table(text: str, *headings: str) -> dict:
+    """{first cell: [cells]} of the first table after the given headings, in order."""
+    pos = 0
+    for h in headings:
+        pos = text.index(h, pos)
+    rows, started = {}, False
+    for line in text[pos:].splitlines()[1:]:
+        if line.startswith("|"):
+            started = True
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if not set(cells[0]) <= set("-: "):
+                rows[cells[0]] = cells
+        elif started:
+            break
+    return rows
+
+
+def recognition() -> dict:
+    text = (REPORTS / "recall_s1_ft.md").read_text(encoding="utf-8")
+    out = {}
+    for boxes, prefix in (("## Boxes: gt", "rec"), ("## Boxes: detector", "detRec")):
+        t = table(text, boxes)
+        for basket, name in (("known", "Known"), ("held_out_kept", "Held")):
+            c = t[basket]
+            d = _floats(c[4])
+            p = prefix + name
+            out |= {p + "N": c[1], p + "FrozenAtOne": f3(_floats(c[2])[0]),
+                    p + "TunedAtOne": f3(_floats(c[3])[0]),
+                    p + "Diff": s3(d[0]), p + "DiffLo": s3(d[1]), p + "DiffHi": s3(d[2]),
+                    p + "FrozenAtFive": f3(_floats(c[5])[0]), p + "TunedAtFive": f3(_floats(c[6])[0])}
+    return out
+
+
+def library() -> dict:
+    text = (REPORTS / "recall_library_scale.md").read_text(encoding="utf-8")
+    out = {}
+    levels = {"84 = 32 + family": "Mid", "120 = 84 + random": "Large"}
+    for basket, name in (("### known", "Known"), ("### held_out_kept", "Held")):
+        t = table(text, "## Boxes: gt", basket)
+        for row, c in t.items():
+            for enc, (r1, diff, r5) in (("Frozen", (1, 2, 3)), ("Tuned", (4, 5, 6))):
+                p = f"lib{name}{enc}"
+                if row in levels:
+                    lv = levels[row]
+                    d = _floats(c[diff])
+                    out |= {p + lv: f3(_floats(c[r1])[0]), p + lv + "AtFive": f3(_floats(c[r5])[0]),
+                            p + lv + "Diff": s3(d[0]), p + lv + "DiffLo": s3(d[1]),
+                            p + lv + "DiffHi": s3(d[2])}
+                elif row.startswith("control"):
+                    out |= {p + "Ctrl": f3(_floats(c[r1])[0]), p + "CtrlAtFive": f3(_floats(c[r5])[0])}
+    return out
+
+
+def splits() -> dict:
+    text = (REPORTS / "recall_resplit.md").read_text(encoding="utf-8")
+    t = table(text, "## Boxes: gt")
+    out = {}
+    named = {"S1 held-out recall@1, 32": "splitFrozen", "FT held-out recall@1, 32": "splitTuned",
+             "FT − S1 held-out recall@1, 32": "splitGain", "FT held-out recall@5, 32": "splitTunedAtFive",
+             "S1 held-out recall@1, 120": "splitFrozenLarge", "FT held-out recall@1, 120": "splitTunedLarge",
+             "FT − S1 held-out recall@1, 120": "splitGainLarge",
+             "FT held-out recall@5, 120": "splitTunedLargeAtFive",
+             "FT recall@1 on the trained classes, 32": "splitTunedKnown"}
+    for row, p in named.items():
+        c = t[row]
+        mean_sd, (m, lo, hi), seed_sd = _floats(c[2]), _floats(c[3]), _floats(c[4])[0]
+        gain = "Gain" in p
+        fmt = s3 if gain else f3
+        # a gain is read as a difference ("splitGain"); a recall as a mean ("splitTunedMean")
+        out |= {p if gain else p + "Mean": fmt(m), p + "Sd": f3(mean_sd[1]),
+                p + "Lo": fmt(lo), p + "Hi": fmt(hi), p + "SeedSd": f3(seed_sd)}
+    out["splitRuns"] = t["FT held-out recall@1, 32"][1]
+    per = table(text, "## Boxes: gt", "| split |")
+    wins = runs = 0
+    split_means = []
+    for c in per.values():
+        frozen = _floats(c[3])[0]
+        seeds = _floats(c[4])
+        wins += sum(s > frozen for s in seeds)
+        runs += len(seeds)
+        split_means.append(sum(seeds) / len(seeds))
+    out |= {"splitWins": f"{wins}/{runs}", "splitN": str(len(per)),
+            "splitTunedWorst": f3(min(split_means)), "splitTunedBest": f3(max(split_means))}
+    return out
+
+
+def judge() -> dict:
+    text = (REPORTS / "judge_validation.md").read_text(encoding="utf-8")
+    items = re.search(r"items: \*\*(\d+)\*\*", text).group(1)
+    agree = re.search(r"agreement: \*\*\d+/\d+ = ([\d.]+)\*\*", text).group(1)
+    kappa = re.search(r"Cohen kappa: \*\*([\d.]+)\*\*", text).group(1)
+    return {"judgeN": items, "judgeAgree": f3(float(agree)), "judgeKappa": f3(float(kappa))}
+
+
+def vqa() -> dict:
+    import bench
+    import dropped
+    import ks_split as ks
+    import score_bench as S
+    from data import load_objects
+
+    images = load_objects()
+    full = bench.load()
+    rows = dropped.library_rows(full, images)
+    v = {k: S.load_verdicts(REPORTS / f"{f}.jsonl") for k, f in VERDICTS.items()}
+    subsets = {"": lambda r: True, "Know": lambda r: r["group"] == ks.KNOW,
+               "See": lambda r: r["group"] == ks.SEE, "Held": lambda r: r["touches_held_out"]}
+    out = {"vqaN": str(len(rows)), "vqaFullN": str(len(full)),
+           "vqaImages": str(len({r["image_id"] for r in rows}))}
+    for sub, keep in subsets.items():
+        part = [r for r in rows if keep(r)]
+        if sub:
+            out[f"vqa{sub}N"] = str(len(part))
+        for name, verdicts in v.items():
+            acc = S.metrics(part, verdicts)["overall"]
+            lo, hi = S.bootstrap_ci(part, verdicts)
+            out |= {f"vqa{name}{sub}": f3(acc), f"vqa{name}{sub}Lo": f3(lo), f"vqa{name}{sub}Hi": f3(hi)}
+        for other in ("Frozen", "Vlm", "Nine"):
+            d, lo, hi = S.paired_diff_ci(part, v["Tuned"], v[other])
+            p = f"diffTuned{other}{sub}"
+            out |= {p: s3(d), p + "Lo": s3(lo), p + "Hi": s3(hi)}
+    return out
+
+
+def data() -> dict:
+    import dropped
+    import holdout
+    from data import load_objects
+    images = load_objects()
+    classes = {o.class_id for im in images.values() for o in im.objects}
+    held = [c for c in holdout.HELD_OUT if not dropped.is_dropped(c)]
+    return {"dataImages": str(len(images)), "dataClasses": str(len(classes)),
+            "dataLibrary": str(len(dropped.usable_classes(images))),
+            "dataDropped": str(len(dropped.DROPPED)), "dataHeld": str(len(held)),
+            "dataHeldAll": str(len(holdout.HELD_OUT))}
+
+
+def numbers() -> dict:
+    return recognition() | library() | splits() | judge() | vqa() | data()
+
+
+def render(nums: dict) -> str:
+    lines = ["% Generated by make_numbers.py -- do not edit by hand."]
+    lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in sorted(nums.items())]
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    OUT.write_text(render(numbers()), encoding="utf-8")
+    print(f"-> {OUT}")
