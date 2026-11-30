@@ -153,7 +153,10 @@ def vqa() -> dict:
     subsets = {"": lambda r: True, "Know": lambda r: r["group"] == ks.KNOW,
                "See": lambda r: r["group"] == ks.SEE, "Held": lambda r: r["touches_held_out"]}
     out = {"vqaN": str(len(rows)), "vqaFullN": str(len(full)),
-           "vqaImages": str(len({r["image_id"] for r in rows}))}
+           "vqaImages": str(len({r["image_id"] for r in rows})),
+           "vqaFullImages": str(len({r["image_id"] for r in full})),
+           "vqaOriginalN": str(sum(r["source"] == "original" for r in rows)),
+           "vqaGeneratedN": str(sum(r["source"] != "original" for r in rows))}
     for sub, keep in subsets.items():
         part = [r for r in rows if keep(r)]
         if sub:
@@ -176,7 +179,9 @@ def data() -> dict:
     images = load_objects()
     classes = {o.class_id for im in images.values() for o in im.objects}
     held = [c for c in holdout.HELD_OUT if not dropped.is_dropped(c)]
+    split = lambda s: str(sum(1 for im in images.values() if im.split == s))
     return {"dataImages": str(len(images)), "dataClasses": str(len(classes)),
+            "dataTrainImages": split("train"), "dataTestImages": split("test"),
             "dataLibrary": str(len(dropped.usable_classes(images))),
             "dataDropped": str(len(dropped.DROPPED)), "dataHeld": str(len(held)),
             "dataHeldAll": str(len(holdout.HELD_OUT))}
@@ -203,8 +208,19 @@ def training() -> dict:
             "trainLcoGainLo": lco.group(2), "trainLcoGainHi": lco.group(3)}
 
 
+def protocol() -> dict:
+    """Sizes the robustness checks were frozen with (library_scale.py, resplit.py)."""
+    import library_scale as ls
+    import resplit
+    tiers = [r["tier"] for r in ls.read_manifest()]
+    lv = ls.levels(ls.read_manifest())
+    return {"libHard": str(tiers.count("hard")), "libRandom": str(tiers.count("random")),
+            "libMid": str(len(lv["84"])), "libLarge": str(len(lv["120"])),
+            "libCtrlDraws": str(ls.CONTROL_DRAWS), "splitMinCrops": str(resplit.MIN_CROPS)}
+
+
 def numbers() -> dict:
-    return recognition() | library() | splits() | judge() | vqa() | data() | detector() | training()
+    return recognition() | library() | splits() | judge() | vqa() | data() | detector() | training() | protocol()
 
 
 def render(nums: dict) -> str:
