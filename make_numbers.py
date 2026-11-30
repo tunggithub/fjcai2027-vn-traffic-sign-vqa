@@ -165,10 +165,20 @@ def vqa() -> dict:
             acc = S.metrics(part, verdicts)["overall"]
             lo, hi = S.bootstrap_ci(part, verdicts)
             out |= {f"vqa{name}{sub}": f3(acc), f"vqa{name}{sub}Lo": f3(lo), f"vqa{name}{sub}Hi": f3(hi)}
-        for other in ("Frozen", "Vlm", "Nine"):
-            d, lo, hi = S.paired_diff_ci(part, v["Tuned"], v[other])
-            p = f"diffTuned{other}{sub}"
+        for left, right in (("Tuned", "Frozen"), ("Tuned", "Vlm"), ("Tuned", "Nine"),
+                            ("Frozen", "Vlm"), ("Frozen", "Nine")):
+            d, lo, hi = S.paired_diff_ci(part, v[left], v[right])
+            p = f"diff{left}{right}{sub}"
             out |= {p: s3(d), p + "Lo": s3(lo), p + "Hi": s3(hi)}
+    types = sorted({r["question_type"] for r in rows})
+    for qt in types:
+        camel = "".join(w.capitalize() for w in qt.split("_"))
+        part = [r for r in rows if r["question_type"] == qt]
+        out[f"vqaType{camel}N"] = str(len(part))
+        for name, verdicts in v.items():
+            out[f"vqa{name}Type{camel}"] = f3(S.metrics(part, verdicts)["overall"])
+    for name, verdicts in v.items():      # the full 604-question bench, as a check
+        out[f"vqa{name}Full"] = f3(S.metrics(full, verdicts)["overall"])
     return out
 
 
