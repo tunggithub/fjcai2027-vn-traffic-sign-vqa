@@ -1,3 +1,32 @@
 \section{Method}
 \label{sec:method}
-Placeholder. A newly issued sign such as \textit{Bến xe buýt} (I.434a) enters as one pictogram.
+
+\input{figures/pipeline}
+
+The system answers a question about a street image in two stages (Fig.~\ref{fig:pipeline}). A perception stage finds every sign, decides which regulated sign it is, and attaches what the regulation says about it. A small vision-language model (VLM) then answers from that evidence and the image. The language model is never asked to recognise a sign by itself. Recognition is retrieval against a library that holds one official pictogram per sign class, so a sign class is defined by its drawing alone. A newly issued sign is added with one pictogram and one knowledge-base row, and nothing is retrained.
+
+\subsection{Sign localisation}
+A YOLO11m detector~\cite{yolo11} proposes sign boxes. Its weights were trained for a 52-class sign label set, but the pipeline discards the class head: boxes from all classes are merged by class-agnostic non-maximum suppression, and only their geometry and confidence are kept. The class head is a closed set and could never name a new sign, so it plays no part in recognition. At the operating threshold of \detConf{}, the detector finds the test signs with recall \detRecall{} and precision \detPrecision{} (IoU $\geq 0.5$). Each box is enlarged by a 15\% margin on every side and cropped, and the crop is upscaled so that its shorter side is at least 256 pixels. The centre of the box is mapped to a $3{\times}3$ grid of the image (top/middle/bottom, left/centre/right), which is the position vocabulary the dataset's questions use.
+
+\subsection{Pictogram retrieval}
+An image encoder maps a crop and every pictogram in the library to L2-normalised vectors, and the crop takes the class of the pictogram with the highest cosine similarity. The encoder is DINOv3 ViT-B/16~\cite{dinov3}, and its class token is the image vector. DINOv3 was chosen at the start of the project, before any measurement, as a self-supervised encoder whose features are commonly used for image retrieval. The library holds one pictogram per class, rendered at 512 pixels on a white background from the \textit{Vietnam road sign} SVG series of Wikimedia Commons~\cite{commons}, which draws each sign as QCVN 41~\cite{qcvn41} specifies.
+
+\subsection{Drawing-to-photo fine-tuning}
+\label{sec:finetune}
+A bare encoder places a weathered, blurred or distant photograph of a sign far from the clean drawing of the same sign. We therefore fine-tune the encoder so that a crop lands next to its own pictogram, and we do it without class-specific parameters, so that the gain can carry over to classes absent from training.
+
+The last 8 of the 12 transformer blocks and the final layer norm are trained; everything else stays frozen. For a batch of crops $x_i$ with classes $y_i$ and the pictograms $p_c$ of all training classes, the loss is a cross-entropy over cosine similarities,
+\begin{equation}
+\mathcal{L} = -\frac{1}{B}\sum_{i=1}^{B} \log \frac{\exp\left(\langle f(x_i), f(p_{y_i})\rangle/\tau\right)}{\sum_{c}\exp\left(\langle f(x_i), f(p_c)\rangle/\tau\right)},
+\end{equation}
+with $\tau = 0.07$. The pictograms pass through the encoder $f$ at every step. No weight is tied to a class, so the trained encoder serves any pictogram, including one it has never seen.
+
+Training sees \trainVnCrops{} Vietnamese crops from \trainVnClasses{} of the \trainKnown{} classes in the training split (the other known classes have no training crop), plus \trainGtsrbCrops{} German crops from GTSRB~\cite{gtsrb} with their own pictograms. In total \trainPictograms{} pictograms act as anchors. A GTSRB class that shows the same sign as a Vietnamese class joins that class. A GTSRB class that resembles a held-out class leaves training, so the held-out signs reach the encoder through no route. Each batch of 64 holds Vietnamese and German crops in equal parts, drawn class first and crop second, because classes range from one crop to hundreds. The optimiser is AdamW (learning rate $3{\times}10^{-5}$, weight decay 0.01) for 1000 steps on a cosine schedule with 5\% warm-up. The augmentations are perspective and affine jitter, brightness, contrast and saturation jitter, shrinking and re-enlarging to imitate distant signs, blur and sensor noise. Hue changes are kept below 0.02, because colour carries meaning, and images are never mirrored, because arrows do.
+
+The number of trained blocks and the learning rate were chosen without the test set, by leave-class-out rounds on the training classes: a training class is hidden, the encoder is trained on the rest, and recall on the hidden class's crops is measured. On ten confirmation rounds kept apart from the search rounds, the chosen setting gains \trainLcoGain{} recall@1 over the bare encoder (95\% CI \trainLcoGainLo{} to \trainLcoGainHi{}). The test set was measured once, with the final encoder.
+
+\subsection{Knowledge base}
+Each library class has one knowledge-base entry: its name, group (prohibitory, mandatory, warning, informational or auxiliary), shape and colour, and its meaning and rule, taken from QCVN 41:2024~\cite{qcvn41}. Every entry cites its sign code and the page of the regulation it was checked against.
+
+\subsection{Answering with a small VLM}
+The answering model is Qwen3.5-2B~\cite{qwen35}. Its prompt holds the scene image, then one line of evidence per detected sign (position, class name, group, shape, colour, meaning and rule), each followed by the official pictogram of the recognised class, and then the question. The prompt tells the model that the evidence may miss or misname a sign, and asks it to check presence and count questions against the image. A short guidance block says which aspect each question type asks for: the name for an identity question, the overall shape for a shape question, every main colour for a colour question, and both the vertical and horizontal part for a position question. A 2B model tends to restate a long prompt, so the reply must end with one line tagged \textit{ĐÁP ÁN:}, and only the text after the tag is kept as the answer. The VLM baselines in Section~\ref{sec:setup} receive the same guidance and the same output format, so the comparison measures the perception stage and not the prompt.

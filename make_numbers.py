@@ -182,8 +182,29 @@ def data() -> dict:
             "dataHeldAll": str(len(holdout.HELD_OUT))}
 
 
+def detector(conf: str = "0.25") -> dict:
+    """The operating point the pipeline uses (`SignDetector(conf=0.25)`), from eval_detector.py."""
+    import csv
+    with open(ROOT / "eval_out" / "detector_eval.csv", encoding="utf-8") as fh:
+        row = next(r for r in csv.DictReader(fh) if float(r["conf"]) == float(conf))
+    return {"detConf": conf, "detRecall": f3(float(row["recall"])),
+            "detPrecision": f3(float(row["precision"]))}
+
+
+def training() -> dict:
+    """The final encoder's training run and its leave-class-out confirmation, from its log."""
+    log = (REPORTS / "finetune" / "nb04.log").read_text(encoding="utf-8")
+    crops = re.search(r"(\d+) crop Việt Nam thuộc (\d+) lớp, (\d+) crop GTSRB, (\d+) hình vẽ", log)
+    known = re.search(r"\| (\d+) lớp đã biết", log)
+    lco = re.search(r"Lượt 10–19: hiệu ([+\-]\d\.\d+) \(([+\-]\d\.\d+)…([+\-]\d\.\d+)\)", log)
+    return {"trainVnCrops": crops.group(1), "trainVnClasses": crops.group(2),
+            "trainGtsrbCrops": crops.group(3), "trainPictograms": crops.group(4),
+            "trainKnown": known.group(1), "trainLcoGain": lco.group(1),
+            "trainLcoGainLo": lco.group(2), "trainLcoGainHi": lco.group(3)}
+
+
 def numbers() -> dict:
-    return recognition() | library() | splits() | judge() | vqa() | data()
+    return recognition() | library() | splits() | judge() | vqa() | data() | detector() | training()
 
 
 def render(nums: dict) -> str:

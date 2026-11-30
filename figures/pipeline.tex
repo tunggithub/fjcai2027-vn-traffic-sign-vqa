@@ -1,0 +1,36 @@
+% Fig. 1: the pipeline. Perception on the top row, knowledge and answering on the bottom.
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=7mm and 4mm,
+    box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=2pt, text width=19mm},
+    data/.style={box, dashed},
+    new/.style={box, thick, fill=black!6, text width=22mm},
+    ar/.style={-{Stealth[length=4pt]}, semithick}]
+  % top row: seeing
+  \node[data] (img) {Scene image\\+ question};
+  \node[box, right=of img] (det) {Sign detector\\(YOLO11m,\\class-agnostic)};
+  \node[box, right=of det] (crop) {Crops +\\$3{\times}3$ position};
+  \node[box, right=of crop] (enc) {Image encoder\\(DINOv3, fine-tuned)};
+  \node[data, right=of enc] (lib) {Pictogram library\\(one official\\drawing per class)};
+  % bottom row: knowing and answering, right to left
+  \node[box, below=of lib] (cls) {Nearest pictogram\\$\rightarrow$ sign class};
+  \node[data, below=of enc] (kb) {Knowledge base\\(QCVN 41)};
+  \node[box, below=of crop] (ev) {Evidence per sign\\(position, class,\\KB entry, drawing)};
+  \node[box, below=of det] (vlm) {Small VLM\\(Qwen3.5-2B)\\+ scene image};
+  \node[data, below=of img] (ans) {Answer\\(one tagged line)};
+  \node[new, right=of cls] (add) {New sign: add one\\pictogram and one\\KB row. No retraining.};
+  \draw[ar] (img) -- (det);
+  \draw[ar] (det) -- (crop);
+  \draw[ar] (crop) -- (enc);
+  \draw[ar] (enc) -- (lib);
+  \draw[ar] (lib) -- (cls);
+  \draw[ar] (cls) -- (kb);
+  \draw[ar] (kb) -- (ev);
+  \draw[ar] (ev) -- (vlm);
+  \draw[ar] (vlm) -- (ans);
+  \draw[ar, dashed] (add.north) |- (lib.east);
+  \draw[ar, dashed] (add.south) -- ++(0,-3mm) -| (kb.south);
+\end{tikzpicture}
+\caption{The pipeline. Perception (top row) turns each detected sign into a class by retrieving its nearest official pictogram. The knowledge base adds the regulation's meaning, rule, shape and colour for that class, and the small VLM (bottom row) answers from this evidence and the scene image. A newly issued sign enters only along the dashed paths.}
+\label{fig:pipeline}
+\end{figure*}
