@@ -91,23 +91,23 @@ Table~\ref{tab:vqa} follows one 2B model as perception is added. Without the ima
 
 Part of that gain is knowledge rather than perception, because the pipeline puts the regulation in the prompt and the VLMs above never see it. B+K separates the two: it has the same knowledge base as the pipeline but no detection, retrieval or position. The knowledge base alone adds \diffBkVlm{} (\diffBkVlmLo{} to \diffBkVlmHi{}) to the 2B VLM, and perception adds \diffTunedBk{} on top of it (\diffTunedBkLo{} to \diffTunedBkHi{}). The two parts fall on different questions. On Know questions B+K reaches \vqaBkKnow{}, no lower than the tuned pipeline (difference \diffTunedBkKnow{}, CI \diffTunedBkKnowLo{} to \diffTunedBkKnowHi{}): most of these questions name the sign, so the model can look it up, and recognising it adds nothing. With the frozen encoder the pipeline even falls below B+K on Know (\diffFrozenBkKnow{}, CI \diffFrozenBkKnowLo{} to \diffFrozenBkKnowHi{}), because a misrecognised sign brings the wrong regulation with it. On See questions, which need the signs in the image, perception adds \diffTunedBkSee{} (\diffTunedBkSeeLo{} to \diffTunedBkSeeHi{}), and on held-out questions \diffTunedBkHeld{} (\diffTunedBkHeldLo{} to \diffTunedBkHeldHi{}).
 
-The held-out column is the test of extensibility. These \vqaHeldN{} questions involve a sign the system knows only from its pictogram, and the fine-tuned pipeline answers \vqaTunedHeld{} of them, against \vqaNineHeld{} for the 9B model (difference \diffTunedNineHeld{}, CI \diffTunedNineHeldLo{} to \diffTunedNineHeldHi{}). The recognition gain of Table~\ref{tab:recognition} also carries through to the answers on new signs: tuned minus frozen is \diffTunedFrozenHeld{} (\diffTunedFrozenHeldLo{} to \diffTunedFrozenHeldHi{}) on held-out questions. The oracle, which answers from the annotated boxes and labels, reaches \vqaOracle{}. Perfect perception would add \diffOracleTuned{} to the tuned pipeline (\diffOracleTunedLo{} to \diffOracleTunedHi{}), and \diffOracleTunedHeld{} on held-out questions, so most of the remaining error lies in the answering step rather than in perception. On the full \vqaFullN{}-question bench, which includes the \dataDropped{} classes without a usable pictogram, the order is unchanged (2B VLM \vqaVlmFull{}, 9B VLM \vqaNineFull{}, frozen \vqaFrozenFull{}, tuned \vqaTunedFull{}).
+The held-out column is the test of extensibility. These \vqaHeldN{} questions involve a sign the system knows only from its pictogram, and the fine-tuned pipeline answers \vqaTunedHeld{} of them, against \vqaNineHeld{} for the 9B model (difference \diffTunedNineHeld{}, CI \diffTunedNineHeldLo{} to \diffTunedNineHeldHi{}). The recognition gain of Table~\ref{tab:recognition} also carries through to the answers on new signs: tuned minus frozen is \diffTunedFrozenHeld{} (\diffTunedFrozenHeldLo{} to \diffTunedFrozenHeldHi{}) on held-out questions. The oracle, which answers from the annotated boxes and labels, reaches \vqaOracle{}. Perfect perception would add \diffOracleTuned{} to the tuned pipeline (\diffOracleTunedLo{} to \diffOracleTunedHi{}), and \diffOracleTunedHeld{} on held-out questions, so most of the remaining error lies in the answering step rather than in perception. On the \vqaOriginalN{} questions taken from the dataset alone, the order of the seven configurations is unchanged (2B VLM \vqaVlmOrig{}, 9B VLM \vqaNineOrig{}, B+K \vqaBkOrig{}, frozen \vqaFrozenOrig{}, tuned \vqaTunedOrig{}, oracle \vqaOracleOrig{}), and the tuned pipeline stays \diffTunedBkOrig{} above B+K (\diffTunedBkOrigLo{} to \diffTunedBkOrigHi{}), so the result does not rest on the generated questions; the gain over the 2B VLM is smaller there (\diffTunedVlmOrig{}). On the full \vqaFullN{}-question bench, which includes the \dataDropped{} classes without a usable pictogram, the order is unchanged (2B VLM \vqaVlmFull{}, 9B VLM \vqaNineFull{}, frozen \vqaFrozenFull{}, tuned \vqaTunedFull{}).
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.1}
-\caption{Accuracy by question type on the \vqaN{}-question bench (2B and 9B: the VLMs answering directly).}
+\caption{Accuracy by question type on the \vqaN{}-question bench. In brackets, how many of a type are Know questions; 2B and 9B are the VLMs answering directly.}
 \label{tab:types}
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.6pt}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
 \begin{tabular}{@{}lrcccccc@{}}
 \toprule
-Type & $n$ & 2B & 9B & B+K & Frozen & Tuned & Oracle \\
+Type & $n$ (Know) & 2B & 9B & B+K & Frozen & Tuned & Oracle \\
 \midrule
 Sign identity & \vqaTypeSignTypeN & \vqaVlmTypeSignType & \vqaNineTypeSignType & \vqaBkTypeSignType & \vqaFrozenTypeSignType & \vqaTunedTypeSignType & \vqaOracleTypeSignType \\
-Meaning, rule & \vqaTypeAttributeN & \vqaVlmTypeAttribute & \vqaNineTypeAttribute & \vqaBkTypeAttribute & \vqaFrozenTypeAttribute & \vqaTunedTypeAttribute & \vqaOracleTypeAttribute \\
-Shape & \vqaTypeShapeN & \vqaVlmTypeShape & \vqaNineTypeShape & \vqaBkTypeShape & \vqaFrozenTypeShape & \vqaTunedTypeShape & \vqaOracleTypeShape \\
-Colour & \vqaTypeColorN & \vqaVlmTypeColor & \vqaNineTypeColor & \vqaBkTypeColor & \vqaFrozenTypeColor & \vqaTunedTypeColor & \vqaOracleTypeColor \\
+Meaning, group & \vqaTypeAttributeN{} (\vqaTypeAttributeKnowN) & \vqaVlmTypeAttribute & \vqaNineTypeAttribute & \vqaBkTypeAttribute & \vqaFrozenTypeAttribute & \vqaTunedTypeAttribute & \vqaOracleTypeAttribute \\
+Shape & \vqaTypeShapeN{} (\vqaTypeShapeKnowN) & \vqaVlmTypeShape & \vqaNineTypeShape & \vqaBkTypeShape & \vqaFrozenTypeShape & \vqaTunedTypeShape & \vqaOracleTypeShape \\
+Colour & \vqaTypeColorN{} (\vqaTypeColorKnowN) & \vqaVlmTypeColor & \vqaNineTypeColor & \vqaBkTypeColor & \vqaFrozenTypeColor & \vqaTunedTypeColor & \vqaOracleTypeColor \\
 Presence & \vqaTypePresenceN & \vqaVlmTypePresence & \vqaNineTypePresence & \vqaBkTypePresence & \vqaFrozenTypePresence & \vqaTunedTypePresence & \vqaOracleTypePresence \\
 Count & \vqaTypeCountN & \vqaVlmTypeCount & \vqaNineTypeCount & \vqaBkTypeCount & \vqaFrozenTypeCount & \vqaTunedTypeCount & \vqaOracleTypeCount \\
 Position & \vqaTypeLocationN & \vqaVlmTypeLocation & \vqaNineTypeLocation & \vqaBkTypeLocation & \vqaFrozenTypeLocation & \vqaTunedTypeLocation & \vqaOracleTypeLocation \\

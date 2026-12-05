@@ -171,7 +171,9 @@ def vqa() -> dict:
     rows = dropped.library_rows(full, images)
     v = {k: S.load_verdicts(REPORTS / f"{f}.jsonl") for k, f in VERDICTS.items()}
     subsets = {"": lambda r: True, "Know": lambda r: r["group"] == ks.KNOW,
-               "See": lambda r: r["group"] == ks.SEE, "Held": lambda r: r["touches_held_out"]}
+               "See": lambda r: r["group"] == ks.SEE, "Held": lambda r: r["touches_held_out"],
+               # the dataset's own questions against the generated ones (P0-3)
+               "Orig": lambda r: r["source"] == "original", "Gen": lambda r: r["source"] != "original"}
     out = {"vqaN": str(len(rows)), "vqaFullN": str(len(full)),
            "vqaImages": str(len({r["image_id"] for r in rows})),
            "vqaFullImages": str(len({r["image_id"] for r in full})),
@@ -196,11 +198,27 @@ def vqa() -> dict:
         camel = "".join(w.capitalize() for w in qt.split("_"))
         part = [r for r in rows if r["question_type"] == qt]
         out[f"vqaType{camel}N"] = str(len(part))
+        out[f"vqaType{camel}KnowN"] = str(sum(r["group"] == ks.KNOW for r in part))
         for name, verdicts in v.items():
             out[f"vqa{name}Type{camel}"] = f3(S.metrics(part, verdicts)["overall"])
+    presence = [r for r in rows if r["question_type"] == "presence"]
+    out |= {"vqaPresenceYes": str(sum(r["answers"][0].strip().lower() == "có" for r in presence)),
+            "vqaPresenceNo": str(sum(r["answers"][0].strip().lower() == "không" for r in presence))}
     for name, verdicts in v.items():      # the full 604-question bench, as a check
         out[f"vqa{name}Full"] = f3(S.metrics(full, verdicts)["overall"])
     return out
+
+
+def audit() -> dict:
+    """The three flaws of the source VQA set, from audit_source.py (P0-3)."""
+    text = (REPORTS / "audit_source.md").read_text(encoding="utf-8")
+    images, questions = re.search(r"(\d+) images, (\d+) questions", text).groups()
+    const = re.search(r"\*\*(\d+)\*\* questions = \*\*([\d.]+)\*\* of all", text)
+    blind = re.search(r"question-only baseline[^*]*\*\*([\d.]+)\*\*", text).group(1)
+    pairs = re.search(r"\*\*(\d+)\*\* pairs, \*\*(\d+)\*\* straddle the split = \*\*([\d.]+)\*\*", text)
+    return {"auditImages": f"{int(images):,}", "auditQuestions": f"{int(questions):,}",
+            "auditConst": f3(float(const.group(2))), "auditBlind": f3(float(blind)),
+            "auditPairs": f"{int(pairs.group(1)):,}", "auditCross": f3(float(pairs.group(3)))}
 
 
 def data() -> dict:
@@ -251,7 +269,8 @@ def protocol() -> dict:
 
 
 def numbers() -> dict:
-    return recognition() | library() | splits() | judge() | vqa() | data() | detector() | training() | protocol()
+    return (recognition() | library() | splits() | judge() | vqa() | audit() | data() | detector()
+            | training() | protocol())
 
 
 def render(nums: dict) -> str:
