@@ -7,6 +7,6 @@
 
 \textit{The detector.} The detector's weights were trained with a label set that includes the held-out sign types. Its class head is discarded, and recognition on ground-truth boxes does not involve it. The VQA numbers, however, use its boxes, so they do not show how well a sign of a genuinely new shape would be localised.
 
-\textit{The judge.} The judge was validated against \judgeN{} human verdicts on the outputs of earlier versions of the system, using Claude Sonnet 5. The bench reported here was graded by Claude Sonnet 5.5 with the same instructions, and its agreement with humans was not measured again.
+\textit{The judge.} The judge was validated against \judgeN{} human verdicts on the outputs of earlier versions of the system, using Claude Sonnet 5. The bench reported here was graded by Claude Opus 5.5 with the same instructions, and its agreement with humans was not measured again.
 
 \textit{Other choices.} Only DINOv3 was fine-tuned; we did not compare image encoders. The 9B model was called through a hosted API rather than on the server that ran the 2B model, although both received the same prompt format. All 2B runs were in bf16, and we did not measure memory use or latency on target hardware. Questions that relate two signs or compare their sizes remain weak for every configuration, because the evidence gives positions but not relations.

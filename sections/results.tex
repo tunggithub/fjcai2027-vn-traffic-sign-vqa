@@ -58,12 +58,11 @@ Control (+\libHard{} rand.) & \libHeldFrozenCtrl & \libHeldTunedCtrl & \libHeldT
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.15}
-\caption{VQA accuracy on the \vqaN{}-question bench (95\% CI over images). Bottom: paired differences; every one of their 95\% intervals excludes zero.}
+\caption{VQA accuracy on the \vqaN{}-question bench (95\% CI over images). B+K is the 2B VLM given the whole knowledge base; the oracle answers from annotated boxes and labels. Bottom: paired differences; $^\dagger$ marks a 95\% interval that includes zero.}
 \label{tab:vqa}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3pt}
-\setlength{\tabcolsep}{2pt}
+\setlength{\tabcolsep}{1.2pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Config. & Overall & Know & See & Held-out \\
@@ -72,45 +71,51 @@ Config. & Overall & Know & See & Held-out \\
 2B, text only & \vqaBlind{} {\scriptsize(\vqaBlindLo--\vqaBlindHi)} & \vqaBlindKnow & \vqaBlindSee & \vqaBlindHeld \\
 2B VLM & \vqaVlm{} {\scriptsize(\vqaVlmLo--\vqaVlmHi)} & \vqaVlmKnow & \vqaVlmSee & \vqaVlmHeld \\
 9B VLM & \vqaNine{} {\scriptsize(\vqaNineLo--\vqaNineHi)} & \vqaNineKnow & \vqaNineSee & \vqaNineHeld \\
+B+K & \vqaBk{} {\scriptsize(\vqaBkLo--\vqaBkHi)} & \textbf{\vqaBkKnow} & \vqaBkSee & \vqaBkHeld \\
 Ours, frozen & \vqaFrozen{} {\scriptsize(\vqaFrozenLo--\vqaFrozenHi)} & \vqaFrozenKnow & \vqaFrozenSee & \vqaFrozenHeld \\
-Ours, tuned & \textbf{\vqaTuned}{} {\scriptsize(\vqaTunedLo--\vqaTunedHi)} & \textbf{\vqaTunedKnow} & \textbf{\vqaTunedSee} & \textbf{\vqaTunedHeld} \\
+Ours, tuned & \textbf{\vqaTuned}{} {\scriptsize(\vqaTunedLo--\vqaTunedHi)} & \vqaTunedKnow & \textbf{\vqaTunedSee} & \textbf{\vqaTunedHeld} \\
 \midrule
-Tuned $-$ frozen & \diffTunedFrozen & \diffTunedFrozenKnow & \diffTunedFrozenSee & \diffTunedFrozenHeld \\
-Frozen $-$ 9B & \diffFrozenNine & \diffFrozenNineKnow & \diffFrozenNineSee & \diffFrozenNineHeld \\
-Tuned $-$ 9B & \diffTunedNine & \diffTunedNineKnow & \diffTunedNineSee & \diffTunedNineHeld \\
-Tuned $-$ 2B VLM & \diffTunedVlm & \diffTunedVlmKnow & \diffTunedVlmSee & \diffTunedVlmHeld \\
+Oracle & \vqaOracle{} {\scriptsize(\vqaOracleLo--\vqaOracleHi)} & \vqaOracleKnow & \vqaOracleSee & \vqaOracleHeld \\
+\midrule
+B+K $-$ 2B VLM & \diffBkVlm\diffBkVlmMark & \diffBkVlmKnow\diffBkVlmKnowMark & \diffBkVlmSee\diffBkVlmSeeMark & \diffBkVlmHeld\diffBkVlmHeldMark \\
+Tuned $-$ B+K & \diffTunedBk\diffTunedBkMark & \diffTunedBkKnow\diffTunedBkKnowMark & \diffTunedBkSee\diffTunedBkSeeMark & \diffTunedBkHeld\diffTunedBkHeldMark \\
+Tuned $-$ frozen & \diffTunedFrozen\diffTunedFrozenMark & \diffTunedFrozenKnow\diffTunedFrozenKnowMark & \diffTunedFrozenSee\diffTunedFrozenSeeMark & \diffTunedFrozenHeld\diffTunedFrozenHeldMark \\
+Tuned $-$ 9B & \diffTunedNine\diffTunedNineMark & \diffTunedNineKnow\diffTunedNineKnowMark & \diffTunedNineSee\diffTunedNineSeeMark & \diffTunedNineHeld\diffTunedNineHeldMark \\
+Oracle $-$ tuned & \diffOracleTuned\diffOracleTunedMark & \diffOracleTunedKnow\diffOracleTunedKnowMark & \diffOracleTunedSee\diffOracleTunedSeeMark & \diffOracleTunedHeld\diffOracleTunedHeldMark \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{End-to-end question answering}
-Table~\ref{tab:vqa} follows one 2B model as perception is added. Without the image it answers \vqaBlind{} of the questions, and with the image \vqaVlm{}. A model more than four times its size, with the image, reaches \vqaNine{}. The pipeline with the frozen encoder lifts the same 2B model to \vqaFrozen{}, already ahead of the 9B model by \diffFrozenNine{} (95\% CI \diffFrozenNineLo{} to \diffFrozenNineHi{}). With the fine-tuned encoder it reaches \vqaTuned{}, which is \diffTunedNine{} above the 9B model (\diffTunedNineLo{} to \diffTunedNineHi{}) and \diffTunedVlm{} above the 2B model it is built on.
+Table~\ref{tab:vqa} follows one 2B model as perception is added. Without the image it answers \vqaBlind{} of the questions, and with the image \vqaVlm{}. A model more than four times its size, answering directly from the image, reaches \vqaNine{}. The pipeline with the frozen encoder lifts the same 2B model to \vqaFrozen{}, already ahead of the 9B model by \diffFrozenNine{} (95\% CI \diffFrozenNineLo{} to \diffFrozenNineHi{}). With the fine-tuned encoder it reaches \vqaTuned{}, which is \diffTunedNine{} above the 9B model (\diffTunedNineLo{} to \diffTunedNineHi{}) and \diffTunedVlm{} above the 2B model it is built on.
 
-The held-out column is the test of extensibility. These \vqaHeldN{} questions involve a sign the system knows only from its pictogram, and the fine-tuned pipeline answers \vqaTunedHeld{} of them, against \vqaNineHeld{} for the 9B model (difference \diffTunedNineHeld{}, CI \diffTunedNineHeldLo{} to \diffTunedNineHeldHi{}). The recognition gain of Table~\ref{tab:recognition} also carries through to the answers on new signs: tuned minus frozen is \diffTunedFrozenHeld{} (\diffTunedFrozenHeldLo{} to \diffTunedFrozenHeldHi{}) on held-out questions. Perception helps on both kinds of question. The Know group gains because the identity unlocks the regulation, and the See group gains because named, located signs make counting and locating easier. On the full \vqaFullN{}-question bench, which includes the \dataDropped{} classes without a usable pictogram, the order is unchanged (2B VLM \vqaVlmFull{}, 9B VLM \vqaNineFull{}, frozen \vqaFrozenFull{}, tuned \vqaTunedFull{}).
+Part of that gain is knowledge rather than perception, because the pipeline puts the regulation in the prompt and the VLMs above never see it. B+K separates the two: it has the same knowledge base as the pipeline but no detection, retrieval or position. The knowledge base alone adds \diffBkVlm{} (\diffBkVlmLo{} to \diffBkVlmHi{}) to the 2B VLM, and perception adds \diffTunedBk{} on top of it (\diffTunedBkLo{} to \diffTunedBkHi{}). The two parts fall on different questions. On Know questions B+K reaches \vqaBkKnow{}, no lower than the tuned pipeline (difference \diffTunedBkKnow{}, CI \diffTunedBkKnowLo{} to \diffTunedBkKnowHi{}): most of these questions name the sign, so the model can look it up, and recognising it adds nothing. With the frozen encoder the pipeline even falls below B+K on Know (\diffFrozenBkKnow{}, CI \diffFrozenBkKnowLo{} to \diffFrozenBkKnowHi{}), because a misrecognised sign brings the wrong regulation with it. On See questions, which need the signs in the image, perception adds \diffTunedBkSee{} (\diffTunedBkSeeLo{} to \diffTunedBkSeeHi{}), and on held-out questions \diffTunedBkHeld{} (\diffTunedBkHeldLo{} to \diffTunedBkHeldHi{}).
+
+The held-out column is the test of extensibility. These \vqaHeldN{} questions involve a sign the system knows only from its pictogram, and the fine-tuned pipeline answers \vqaTunedHeld{} of them, against \vqaNineHeld{} for the 9B model (difference \diffTunedNineHeld{}, CI \diffTunedNineHeldLo{} to \diffTunedNineHeldHi{}). The recognition gain of Table~\ref{tab:recognition} also carries through to the answers on new signs: tuned minus frozen is \diffTunedFrozenHeld{} (\diffTunedFrozenHeldLo{} to \diffTunedFrozenHeldHi{}) on held-out questions. The oracle, which answers from the annotated boxes and labels, reaches \vqaOracle{}. Perfect perception would add \diffOracleTuned{} to the tuned pipeline (\diffOracleTunedLo{} to \diffOracleTunedHi{}), and \diffOracleTunedHeld{} on held-out questions, so most of the remaining error lies in the answering step rather than in perception. On the full \vqaFullN{}-question bench, which includes the \dataDropped{} classes without a usable pictogram, the order is unchanged (2B VLM \vqaVlmFull{}, 9B VLM \vqaNineFull{}, frozen \vqaFrozenFull{}, tuned \vqaTunedFull{}).
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.1}
-\caption{Accuracy by question type on the \vqaN{}-question bench.}
+\caption{Accuracy by question type on the \vqaN{}-question bench (2B and 9B: the VLMs answering directly).}
 \label{tab:types}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrcccc@{}}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lrcccccc@{}}
 \toprule
-Type & $n$ & 2B VLM & 9B VLM & Frozen & Tuned \\
+Type & $n$ & 2B & 9B & B+K & Frozen & Tuned & Oracle \\
 \midrule
-Sign identity & \vqaTypeSignTypeN & \vqaVlmTypeSignType & \vqaNineTypeSignType & \vqaFrozenTypeSignType & \vqaTunedTypeSignType \\
-Meaning / rule & \vqaTypeAttributeN & \vqaVlmTypeAttribute & \vqaNineTypeAttribute & \vqaFrozenTypeAttribute & \vqaTunedTypeAttribute \\
-Shape & \vqaTypeShapeN & \vqaVlmTypeShape & \vqaNineTypeShape & \vqaFrozenTypeShape & \vqaTunedTypeShape \\
-Colour & \vqaTypeColorN & \vqaVlmTypeColor & \vqaNineTypeColor & \vqaFrozenTypeColor & \vqaTunedTypeColor \\
-Presence & \vqaTypePresenceN & \vqaVlmTypePresence & \vqaNineTypePresence & \vqaFrozenTypePresence & \vqaTunedTypePresence \\
-Count & \vqaTypeCountN & \vqaVlmTypeCount & \vqaNineTypeCount & \vqaFrozenTypeCount & \vqaTunedTypeCount \\
-Position & \vqaTypeLocationN & \vqaVlmTypeLocation & \vqaNineTypeLocation & \vqaFrozenTypeLocation & \vqaTunedTypeLocation \\
-Relation & \vqaTypeRelationN & \vqaVlmTypeRelation & \vqaNineTypeRelation & \vqaFrozenTypeRelation & \vqaTunedTypeRelation \\
-Size & \vqaTypeSizeN & \vqaVlmTypeSize & \vqaNineTypeSize & \vqaFrozenTypeSize & \vqaTunedTypeSize \\
+Sign identity & \vqaTypeSignTypeN & \vqaVlmTypeSignType & \vqaNineTypeSignType & \vqaBkTypeSignType & \vqaFrozenTypeSignType & \vqaTunedTypeSignType & \vqaOracleTypeSignType \\
+Meaning, rule & \vqaTypeAttributeN & \vqaVlmTypeAttribute & \vqaNineTypeAttribute & \vqaBkTypeAttribute & \vqaFrozenTypeAttribute & \vqaTunedTypeAttribute & \vqaOracleTypeAttribute \\
+Shape & \vqaTypeShapeN & \vqaVlmTypeShape & \vqaNineTypeShape & \vqaBkTypeShape & \vqaFrozenTypeShape & \vqaTunedTypeShape & \vqaOracleTypeShape \\
+Colour & \vqaTypeColorN & \vqaVlmTypeColor & \vqaNineTypeColor & \vqaBkTypeColor & \vqaFrozenTypeColor & \vqaTunedTypeColor & \vqaOracleTypeColor \\
+Presence & \vqaTypePresenceN & \vqaVlmTypePresence & \vqaNineTypePresence & \vqaBkTypePresence & \vqaFrozenTypePresence & \vqaTunedTypePresence & \vqaOracleTypePresence \\
+Count & \vqaTypeCountN & \vqaVlmTypeCount & \vqaNineTypeCount & \vqaBkTypeCount & \vqaFrozenTypeCount & \vqaTunedTypeCount & \vqaOracleTypeCount \\
+Position & \vqaTypeLocationN & \vqaVlmTypeLocation & \vqaNineTypeLocation & \vqaBkTypeLocation & \vqaFrozenTypeLocation & \vqaTunedTypeLocation & \vqaOracleTypeLocation \\
+Relation & \vqaTypeRelationN & \vqaVlmTypeRelation & \vqaNineTypeRelation & \vqaBkTypeRelation & \vqaFrozenTypeRelation & \vqaTunedTypeRelation & \vqaOracleTypeRelation \\
+Size & \vqaTypeSizeN & \vqaVlmTypeSize & \vqaNineTypeSize & \vqaBkTypeSize & \vqaFrozenTypeSize & \vqaTunedTypeSize & \vqaOracleTypeSize \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Where the gains come from}
-Table~\ref{tab:types} splits the bench by question type. The largest gains are on the questions that need the sign's identity. On \textit{what is this sign}, the 2B model alone answers \vqaVlmTypeSignType{} and the fine-tuned pipeline \vqaTunedTypeSignType{}. On meaning and rule, accuracy rises from \vqaVlmTypeAttribute{} to \vqaTunedTypeAttribute{}, because a recognised sign brings its regulation text with it. Position also gains (\vqaVlmTypeLocation{} to \vqaTunedTypeLocation{}), since the evidence names each sign with its grid cell. The 9B model is better than the 2B model on colour and presence, which is what a larger model buys, but on identity and meaning it stays far below the pipeline, because general training does not supply a national sign set. Questions that relate one sign to another, or compare sizes, remain hard for every configuration: the evidence gives positions but not relations, and these types are small (\vqaTypeRelationN{} and \vqaTypeSizeN{} questions).
+Table~\ref{tab:types} splits the bench by question type. The largest gains are on the questions that need the sign's identity. On \textit{what is this sign}, the 2B model alone answers \vqaVlmTypeSignType{}, and \vqaBkTypeSignType{} when it is handed the name and pictogram of every library class; the fine-tuned pipeline answers \vqaTunedTypeSignType{}. A list of candidates does not let a 2B model pick the right sign from a street photograph, and retrieval does. On meaning and rule, accuracy rises from \vqaVlmTypeAttribute{} to \vqaTunedTypeAttribute{}, but B+K already reaches \vqaBkTypeAttribute{}: most of this gain is the regulation text, which a question that names its sign can be matched to without recognition. Position also gains (\vqaVlmTypeLocation{} to \vqaTunedTypeLocation{}), since the evidence names each sign with its grid cell. The 9B model is better than the 2B model on colour and presence, which is what a larger model buys, but on identity and meaning it stays far below the pipeline, because general training does not supply a national sign set. Questions that relate one sign to another, or compare sizes, remain hard for every configuration, the oracle included: the evidence gives positions but not relations, and these types are small (\vqaTypeRelationN{} and \vqaTypeSizeN{} questions).

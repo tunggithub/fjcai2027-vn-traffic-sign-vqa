@@ -9,7 +9,7 @@ same seeds as `results_table.py` and `paired_report.py`, on the 386 questions of
 library classes.
 
 Names: a group prefix (rec, detRec, lib, split, vqa, diff, judge, data), then the
-configuration (Blind, Vlm, Nine, Frozen, Tuned), the subset (Known, Held, Know, See), the
+configuration (Blind, Vlm, Nine, Frozen, Tuned, Bk, Oracle), the subset (Known, Held, Know, See), the
 measure (AtOne, AtFive, Lo, Hi, N). Letters only, because TeX macro names are.
 
   uv run python paper-fjcai/make_numbers.py      # writes paper-fjcai/numbers.tex
@@ -26,10 +26,19 @@ if str(ROOT) not in sys.path:
 OUT = Path(__file__).resolve().parent / "numbers.tex"
 REPORTS = ROOT / "outputs"
 
-# Paper name -> verdict file (outputs/<name>.jsonl). The 2B VLM is the rerun on the same
-# server as the pipelines (TIEN-DO, phase 4).
-VERDICTS = {"Blind": "judged_blind_2b", "Vlm": "judged_s0_2b_v3", "Nine": "judged_l0_9b_v2",
-            "Frozen": "judged_s1_v2", "Tuned": "judged_ft"}
+# Paper name -> verdict file (outputs/<name>.jsonl). Every configuration is graded by
+# Claude Opus 5.5 (re-judged 2026-12-05, answer keys from the current bench). The 2B VLM is
+# the rerun on the same server as the pipelines (TIEN-DO, phase 4). Bk is the 2B VLM given the
+# whole knowledge base and Oracle the pipeline on annotated boxes and labels (advisor review
+# of paper v1, P0-1).
+VERDICTS = {"Blind": "judged_opus_blind_2b", "Vlm": "judged_opus_s0_2b_v3",
+            "Nine": "judged_opus_l0_9b", "Frozen": "judged_opus_s1", "Tuned": "judged_opus_ft",
+            "Bk": "judged_opus_bk", "Oracle": "judged_opus_o"}
+# Paired differences the paper reports: perception against each baseline, the knowledge-matched
+# baseline against the 2B VLM (what the knowledge base alone buys), and the oracle's headroom.
+DIFFS = (("Tuned", "Frozen"), ("Tuned", "Vlm"), ("Tuned", "Nine"), ("Frozen", "Vlm"),
+         ("Frozen", "Nine"), ("Tuned", "Bk"), ("Frozen", "Bk"), ("Bk", "Vlm"), ("Bk", "Nine"),
+         ("Oracle", "Tuned"))
 _NUM = re.compile(r"[+\-−]?\d+\.\d+")
 
 
@@ -165,11 +174,12 @@ def vqa() -> dict:
             acc = S.metrics(part, verdicts)["overall"]
             lo, hi = S.bootstrap_ci(part, verdicts)
             out |= {f"vqa{name}{sub}": f3(acc), f"vqa{name}{sub}Lo": f3(lo), f"vqa{name}{sub}Hi": f3(hi)}
-        for left, right in (("Tuned", "Frozen"), ("Tuned", "Vlm"), ("Tuned", "Nine"),
-                            ("Frozen", "Vlm"), ("Frozen", "Nine")):
+        for left, right in DIFFS:
             d, lo, hi = S.paired_diff_ci(part, v[left], v[right])
             p = f"diff{left}{right}{sub}"
-            out |= {p: s3(d), p + "Lo": s3(lo), p + "Hi": s3(hi)}
+            # a table cell prints its mark: a dagger when the interval includes zero
+            mark = "" if lo > 0 or hi < 0 else r"$^\dagger$"
+            out |= {p: s3(d), p + "Lo": s3(lo), p + "Hi": s3(hi), p + "Mark": mark}
     types = sorted({r["question_type"] for r in rows})
     for qt in types:
         camel = "".join(w.capitalize() for w in qt.split("_"))
