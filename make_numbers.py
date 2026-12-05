@@ -141,11 +141,22 @@ def splits() -> dict:
 
 
 def judge() -> dict:
-    text = (REPORTS / "judge_validation.md").read_text(encoding="utf-8")
+    """The blind human check of the judge on the outputs the paper reports (human_check.py,
+    advisor review of paper v1, P0-2)."""
+    text = (REPORTS / "human_check" / "report.md").read_text(encoding="utf-8")
     items = re.search(r"items: \*\*(\d+)\*\*", text).group(1)
     agree = re.search(r"agreement: \*\*\d+/\d+ = ([\d.]+)\*\*", text).group(1)
     kappa = re.search(r"Cohen kappa: \*\*([\d.]+)\*\*", text).group(1)
-    return {"judgeN": items, "judgeAgree": f3(float(agree)), "judgeKappa": f3(float(kappa))}
+    per_config = re.search(r"sample: (\d+) answers per configuration", text).group(1)
+    by_config = table(text, "## By configuration")
+    rates = [float(c[2]) for c in by_config.values() if c[0] != "configuration"]
+    dis = table(text, "## Disagreements")
+    rows = [c for c in dis.values() if c[0] != "item"]
+    stricter = sum(1 for c in rows if c[-2] == "1" and c[-1] == "0")
+    return {"judgeN": items, "judgeAgree": f3(float(agree)), "judgeKappa": f3(float(kappa)),
+            "judgePerConfig": per_config, "judgeAgreeMin": f3(min(rates)),
+            "judgeAgreeMax": f3(max(rates)), "judgeDisagree": str(len(rows)),
+            "judgeStricter": str(stricter)}
 
 
 def vqa() -> dict:
