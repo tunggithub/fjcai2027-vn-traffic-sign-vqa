@@ -131,6 +131,12 @@
 
 
 \begin{document}
+% Long URLs in the references may break after any character. The preamble must stay the
+% template's, so this replaces the plain \url that IEEEtran.bst would otherwise provide.
+\makeatletter
+\newcommand{\url}[1]{\@urlsplit#1\@nil}
+\def\@urlsplit#1{\ifx#1\@nil\else#1\allowbreak\expandafter\@urlsplit\fi}
+\makeatother
 \input{numbers}
 % The template labels the abstract and keywords in Vietnamese; this paper is in English.
 \renewcommand{\abstractname}{Abstract}
@@ -162,6 +168,7 @@
 \input{sections/results}
 \input{sections/discussion}
 \input{sections/conclusion}
+\input{sections/acknowledgment}
 
 \balance
 \bibliographystyle{IEEEtran}

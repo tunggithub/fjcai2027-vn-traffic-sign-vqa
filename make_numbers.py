@@ -32,8 +32,14 @@ REPORTS = ROOT / "outputs"
 # whole knowledge base and Oracle the pipeline on annotated boxes and labels (advisor review
 # of paper v1, P0-1).
 VERDICTS = {"Blind": "judged_opus_blind_2b", "Vlm": "judged_opus_s0_2b_v3",
-            "Nine": "judged_opus_l0_9b", "Frozen": "judged_opus_s1", "Tuned": "judged_opus_ft",
+            "Nine": "judged_opus_l0_9b_bf16", "Frozen": "judged_opus_s1", "Tuned": "judged_opus_ft",
             "Bk": "judged_opus_bk", "Oracle": "judged_opus_o"}
+# The 9B as first run: OpenRouter routed each request to the fastest provider, some in fp8
+# or fp4. The paper's 9B is the re-run pinned to one bf16 provider (P0-4); this is the check.
+NINE_MIXED = "judged_opus_l0_9b"
+# Paper name -> prediction file (predictions/<name>.jsonl), for reading the answers themselves.
+PREDICTIONS = {"Blind": "bench_blind_2b", "Vlm": "B0_s0_2b_v3", "Nine": "B0_l0_9b_bf16",
+               "Frozen": "S1_2b", "Tuned": "FT_2b", "Bk": "BK_2b", "Oracle": "O_2b"}
 # Paired differences the paper reports: perception against each baseline, the knowledge-matched
 # baseline against the 2B VLM (what the knowledge base alone buys), and the oracle's headroom.
 DIFFS = (("Tuned", "Frozen"), ("Tuned", "Vlm"), ("Tuned", "Nine"), ("Frozen", "Vlm"),
@@ -204,6 +210,26 @@ def vqa() -> dict:
     presence = [r for r in rows if r["question_type"] == "presence"]
     out |= {"vqaPresenceYes": str(sum(r["answers"][0].strip().lower() == "có" for r in presence)),
             "vqaPresenceNo": str(sum(r["answers"][0].strip().lower() == "không" for r in presence))}
+    import json
+    from aspect_check import off_aspect
+    for name, f in PREDICTIONS.items():
+        with open(ROOT / "predictions" / f"{f}.jsonl", encoding="utf-8") as fh:
+            ans = {r["question_id"]: r["answer"] for r in map(json.loads, fh)}
+        for qt, label in (("shape", "Shape"), ("count", "Count")):
+            part = [r for r in rows if r["question_type"] == qt]
+            out[f"vqa{name}Off{label}"] = str(sum(bool(off_aspect(qt, ans[r["question_id"]])) for r in part))
+    # the 9B re-run kept its raw replies: how many came back, and how many carried the tag
+    raw = {}
+    with open(ROOT / "predictions" / "B0_l0_9b_bf16.raw.jsonl", encoding="utf-8") as fh:
+        for r in map(json.loads, fh):
+            if (r["raw"] or "").strip():
+                raw[r["question_id"]] = r
+    with open(ROOT / "predictions" / f"{PREDICTIONS['Nine']}.jsonl", encoding="utf-8") as fh:
+        nine = [json.loads(l) for l in fh]
+    out |= {"vqaNineReplied": str(len(raw)), "vqaNineTagged": str(sum(r["tagged"] for r in raw.values())),
+            "vqaNineEmpty": str(sum(not r["answer"].strip() for r in nine))}
+    mixed = S.load_verdicts(REPORTS / f"{NINE_MIXED}.jsonl")
+    out["vqaNineMixed"] = f3(S.metrics(rows, mixed)["overall"])
     for name, verdicts in v.items():      # the full 604-question bench, as a check
         out[f"vqa{name}Full"] = f3(S.metrics(full, verdicts)["overall"])
     return out
@@ -251,7 +277,11 @@ def training() -> dict:
     crops = re.search(r"(\d+) crop Việt Nam thuộc (\d+) lớp, (\d+) crop GTSRB, (\d+) hình vẽ", log)
     known = re.search(r"\| (\d+) lớp đã biết", log)
     lco = re.search(r"Lượt 10–19: hiệu ([+\-]\d\.\d+) \(([+\-]\d\.\d+)…([+\-]\d\.\d+)\)", log)
-    return {"trainVnCrops": crops.group(1), "trainVnClasses": crops.group(2),
+    seconds = re.search(r"^(\d+) giây$", log, re.M).group(1)
+    run = (REPORTS / "p01_logs" / "BK_2b.log").read_text(encoding="utf-8")
+    bk_seconds = re.search(r"wrote predictions/BK_2b.jsonl \((\d+)s\)", run).group(1)
+    return {"trainSeconds": seconds, "vqaBkSeconds": bk_seconds,
+            "trainVnCrops": crops.group(1), "trainVnClasses": crops.group(2),
             "trainGtsrbCrops": crops.group(3), "trainPictograms": crops.group(4),
             "trainKnown": known.group(1), "trainLcoGain": lco.group(1),
             "trainLcoGainLo": lco.group(2), "trainLcoGainHi": lco.group(3)}
@@ -268,8 +298,14 @@ def protocol() -> dict:
             "libCtrlDraws": str(ls.CONTROL_DRAWS), "splitMinCrops": str(resplit.MIN_CROPS)}
 
 
+def literature() -> dict:
+    """Numbers quoted from other papers, kept here so the text types none. VLSP 2025
+    MLQA-TSR: the best multimodal QA accuracy, 86.30% (proceedings p. 402-409)."""
+    return {"litVlspAccuracy": "0.863"}
+
+
 def numbers() -> dict:
-    return (recognition() | library() | splits() | judge() | vqa() | audit() | data() | detector()
+    return (literature() | recognition() | library() | splits() | judge() | vqa() | audit() | data() | detector()
             | training() | protocol())
 
 
