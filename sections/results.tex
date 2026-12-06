@@ -25,7 +25,7 @@ Known (\detRecKnownN) & \detRecKnownFrozenAtOne & \detRecKnownTunedAtOne & \detR
 \end{table}
 
 \subsection{Recognising signs that training never saw}
-Table~\ref{tab:recognition} gives recognition on the test crops. With the frozen encoder, retrieval names only \recHeldFrozenAtOne{} of the held-out crops correctly, although the right pictogram is in the top five for \recHeldFrozenAtFive{} of them. The drawing and the photograph are related, but other drawings sit closer. Fine-tuning raises recall@1 on held-out classes to \recHeldTunedAtOne{}, a paired gain of \recHeldDiff{} (95\% CI \recHeldDiffLo{} to \recHeldDiffHi{}), and every held-out crop then has its pictogram in the top five. These classes contributed no crop, no photograph and no pictogram to training, so the gain is not memorisation of the classes: the encoder has learnt how a printed, weathered and photographed sign relates to its drawing, and that mapping transfers. On known classes the same encoder reaches \recKnownTunedAtOne{}. Detector boxes give the same picture (\detRecHeldFrozenAtOne{} to \detRecHeldTunedAtOne{} on held-out classes), so the result does not depend on perfect boxes.
+Table~\ref{tab:recognition} gives recognition on the test crops. With the frozen encoder, retrieval names only \recHeldFrozenAtOne{} of the held-out crops correctly, although the right pictogram is in the top five for \recHeldFrozenAtFive{} of them. The drawing and the photograph are related, but other drawings sit closer. Fine-tuning raises recall@1 on held-out classes to \recHeldTunedAtOne{}, a paired gain of \recHeldDiff{} (95\% CI \recHeldDiffLo{} to \recHeldDiffHi{}), and every held-out crop then has its pictogram in the top five. These classes contributed no crop, no photograph and no pictogram to training, so the gain is not memorisation of the classes: the encoder has learnt how a printed, weathered and photographed sign relates to its drawing, and that mapping transfers. On known classes the same encoder reaches \recKnownTunedAtOne{}. Detector boxes give the same picture (\detRecHeldFrozenAtOne{} to \detRecHeldTunedAtOne{} on held-out classes), so the result does not depend on perfect boxes. Fig.~\ref{fig:example} shows one held-out sign that the frozen encoder misses and the fine-tuned one recovers.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.15}
@@ -50,6 +50,13 @@ Control (+\libHard{} rand.) & \libHeldFrozenCtrl & \libHeldTunedCtrl & \libHeldT
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/example.pdf}
+\caption{A held-out sign, bus stop (I.434a), in a test photograph. The frozen encoder ranks a prohibitory sign (P.107, no coaches or trucks) first at \exFrozenTop{}, just above the right pictogram at \exFrozenRight{}. The fine-tuned encoder ranks the right pictogram first at \exTunedRight{}, far ahead of the next (\exTunedSecond{}).}
+\label{fig:example}
+\end{figure}
 
 \subsection{Is the result an artefact of the library or the split?}
 \textit{A larger library.} A real library would hold far more than \dataLibrary{} drawings, many of them near-copies of each other. Table~\ref{tab:robust} (top) adds pictograms only. With the \libHard{} look-alikes, held-out recall@1 of the tuned encoder falls from \recHeldTunedAtOne{} to \libHeldTunedMid{}, and adding \libRandom{} unrelated signs changes nothing further. The control library of the same size, with random rather than look-alike signs, costs far less (\libHeldTunedCtrl{}). The difficulty therefore comes from signs that differ in one detail, not from the number of signs. A visual audit of every crop whose top match was a look-alike found no clear labelling error; the errors are real near-misses. Examples are the slow-down triangle W.245a against W.245b, which adds an auxiliary plate, P.124c against P.124e, which differ in a small car icon on low-resolution crops, and speed limits that differ in one digit. Recall@5 stays at \libHeldTunedLargeAtFive{}, so the right sign is almost always among the candidates. On known classes the tuned encoder barely moves (\recKnownTunedAtOne{} to \libKnownTunedLarge{}). The frozen encoder collapses instead, to \libHeldFrozenLarge{} on held-out classes.

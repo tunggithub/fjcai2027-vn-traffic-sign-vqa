@@ -298,6 +298,16 @@ def protocol() -> dict:
             "libCtrlDraws": str(ls.CONTROL_DRAWS), "splitMinCrops": str(resplit.MIN_CROPS)}
 
 
+def example() -> dict:
+    """The worked example of Fig. 2, from example_figure.py."""
+    import json
+    ex = json.loads((REPORTS / "example_figure.json").read_text(encoding="utf-8"))
+    truth = ex["tuned"][0]["class_id"]
+    right = next(r for r in ex["frozen"] if r["class_id"] == truth)
+    return {"exFrozenTop": f3(ex["frozen"][0]["score"]), "exFrozenRight": f3(right["score"]),
+            "exTunedRight": f3(ex["tuned"][0]["score"]), "exTunedSecond": f3(ex["tuned"][1]["score"])}
+
+
 def literature() -> dict:
     """Numbers quoted from other papers, kept here so the text types none. VLSP 2025
     MLQA-TSR: the best multimodal QA accuracy, 86.30% (proceedings p. 402-409)."""
@@ -305,7 +315,7 @@ def literature() -> dict:
 
 
 def numbers() -> dict:
-    return (literature() | recognition() | library() | splits() | judge() | vqa() | audit() | data() | detector()
+    return (literature() | example() | recognition() | library() | splits() | judge() | vqa() | audit() | data() | detector()
             | training() | protocol())
 
 
